@@ -8,7 +8,7 @@
 - Prior SHA 851eeeb: three-platform compileall and unittest success ([run](https://github.com/sebia1993/nearnights/actions/runs/46160586291)); not proof for current candidate.
 - Files changed: studio/core.py, studio/gui.py, studio/__main__.py, tests/test_studio.py, .github/workflows/studio-checks.yml, docs/STOCK_IMAGE_STUDIO.md.
 - Current code added Windows single-EXE build, real Linux and packaged Windows CPU smoke, GUI smoke, candidate SHA/checksum, output dimensions/IEND checks and live logs.
-- Release: none. Mail: not sent. No final release asset URL.
+- Release: v0.1.0 draft created; not publicly published. Mail: not sent. No verified public asset URL.
 - PR: none. main and upstream unchanged.
 
 ## Progress methodology (initial baseline)
@@ -44,8 +44,10 @@ Physical GPU compatibility, user Windows/macOS environment, stock image visual q
 
 ## v0.1.0 release preparation checkpoint
 - User requested release now, so prepare initial milestone from existing tested source SHA, not claim full B-plan completion. Remaining features stay explicitly incomplete.
-- Release preparation commit: [eb31f79](https://github.com/sebia1993/nearnights/commit/eb31f79f28a31f516e23e14fa9deaf7762def9f4); [workflow](https://github.com/sebia1993/nearnights/actions/runs/46162253508) queued at observation. Verifies candidate artifact SHA, EXE header and SHA-256; creates a draft only.
+- Release preparation commit: [eb31f79](https://github.com/sebia1993/nearnights/commit/eb31f79f28a31f516e23e14fa9deaf7762def9f4); [workflow](https://github.com/sebia1993/nearnights/actions/runs/46162253508) completed successfully; verified candidate artifact SHA, EXE header and SHA-256, then created a draft.
 - Existing tested source SHA: b18d0724da92cf5fdfd3e7ef15fac28a3b15b097; [successful build](https://github.com/sebia1993/nearnights/actions/runs/46160890364), artifact 15269860610, compressed size 11366873 bytes, archive digest sha256:e794623782668a05d311baf943c9e95195ce288b977cb70f956fbbd999d7bc60 (not EXE digest).
 - New workflow definition also triggered [CI](https://github.com/sebia1993/nearnights/actions/runs/46162253411); do not manually rerun or use it as evidence for the old binary.
 - Public publication is still gated by upstream redistribution authorization (no license found); don't publish draft or email completion until gates satisfied. User request to release this milestone is recorded; do not equate it with third-party permission.
-- No release object yet at observation. Next: check draft job success/asset metadata; record actual EXE digest and size; obtain authorization; publish actual release and verify direct URL before sending both recipient-specific completion messages. No new source feature scope claimed completed. Keep main and upstream unchanged.
+- Draft release ID 461671298 confirmed, not publicly published. Next: obtain redistribution authorization; publish the draft and verify the final public direct URL before sending both recipient-specific completion messages. No new source feature scope claimed completed. Keep main and upstream unchanged.
+
+- Draft readback: [v0.1.0 draft](https://github.com/sebia1993/nearnights/releases/tag/untagged-e50e81036de17fc47b01). EXE name NearNightsStudio.exe, size 11610451 bytes, SHA-256 9cbaada68942a89acfe220e95bb5cd07909d8dad65d1cbf8f3afb68f00675a5c. CANDIDATE_SHA.txt and SHA256SUMS.txt attached. Draft only; do not send unpublished links as completed release. The original source repository still has no license; user/author authorization remains the publication gate.
