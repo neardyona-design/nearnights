@@ -1,0 +1,77 @@
+name: Prepare verified v0.1.0 release draft
+on:
+  push:
+    branches:
+      - feature/stock-image-studio
+    paths:
+      - '.github/workflows/prepare-v0.1.0-release.yml'
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: nearnights-release-v0.1.0
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CANDIDATE: 'b18d0724da92cf5fdfd3e7ef15fac28a3b15b097'
+      RUN_ID: '46160890364'
+      TAG: v0.1.0
+    steps:
+      - name: Check validated source and artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = sebia1993/nearnights
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > run.json
+          jq -e --arg sha "$CANDIDATE" '.head_sha == $sha and .status == "completed" and .conclusion == "success" and .name == "Studio checks and Windows candidate"' run.json
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" > artifacts.json
+          jq -e '[.artifacts[] | select(.name == "NearNightsStudio-windows-x64" and .expired == false)] | length == 1' artifacts.json
+          gh run download "$RUN_ID" --name NearNightsStudio-windows-x64 --dir candidate
+          python - <<'PY'
+          from pathlib import Path
+          import os, hashlib
+          p = Path("candidate")
+          exe = p / "NearNightsStudio.exe"
+          assert (p / "CANDIDATE_SHA.txt").read_text(encoding="utf-8-sig").strip() == os.environ["CANDIDATE"]
+          checksum = (p / "SHA256SUMS.txt").read_text(encoding="utf-8-sig").split()
+          assert len(checksum) == 2 and checksum[1] == "NearNightsStudio.exe"
+          with exe.open("rb") as f:
+              assert f.read(2) == b"MZ"
+          with exe.open("rb") as f:
+              digest = hashlib.file_digest(f, "sha256").hexdigest()
+          assert digest.lower() == checksum[0].lower()
+          assert exe.stat().st_size > 0
+          print(f"Verified EXE: {exe.stat().st_size} bytes; SHA256={digest}")
+          PY
+      - name: Prepare draft release notes
+        shell: bash
+        run: |
+          cat > notes.md <<'EOF'
+          ## NearNights Stock Image Studio v0.1.0
+          Initial Windows x64 candidate. Blender must be installed separately.
+          - Standalone GUI, AI-chip color presets, camera variation, CPU/GPU device selection.
+          - Batch queue, cancellation, PNG output, logs and manifest.
+          - Windows/macOS/Linux unit tests, Linux Blender CPU render, Windows packaged GUI and Blender CPU render: passed.
+          - Physical GPU, user PC, visual quality, additional design controls, high-resolution thumbnails, failed-job retry: not yet verified or implemented as applicable.
+          - This draft must remain unpublished until original-author redistribution authorization or applicable license is confirmed, and the owner confirms this milestone scope rather than a completed full B-plan.
+          - Validated source: b18d0724da92cf5fdfd3e7ef15fac28a3b15b097
+          - CI: https://github.com/sebia1993/nearnights/actions/runs/46160890364
+          EOF
+      - name: Create draft and verify asset metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing=$(gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.1.0") | .id')
+          if [ -n "$existing" ]; then
+            echo "Release already exists; no duplicate or overwrite."
+            gh api "repos/$GH_REPO/releases/$existing" --jq '{tag_name,draft,html_url,assets:[.assets[]|{name,size,digest}]}'
+            exit 0
+          fi
+          gh release create "$TAG" candidate/NearNightsStudio.exe candidate/SHA256SUMS.txt candidate/CANDIDATE_SHA.txt --target "$CANDIDATE" --title "NearNights Stock Image Studio v0.1.0" --notes-file notes.md --draft
+          gh api --paginate "repos/$GH_REPO/releases" --jq '.[] | select(.tag_name == "v0.1.0") | {tag_name,draft,html_url,assets:[.assets[]|{name,size,digest}]}'
+          echo "Draft only. Do not publish or send completion email without confirmed release gates."
