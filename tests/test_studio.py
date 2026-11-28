@@ -23,6 +23,20 @@ class StudioTests(unittest.TestCase):
             self.assertIn("--python-exit-code", args)
             self.assertEqual(args[-1], jobs[0]["config"])
 
+    def test_queue_and_cancellation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            batch = Batch(Settings(sys.executable, directory, count=2))
+            batch.cancel()
+            with patch.object(batch, "_render") as render:
+                batch._run()
+            render.assert_not_called()
+            events = []
+            while not batch.events.empty():
+                events.append(batch.events.get_nowait())
+            job_events = [j for kind, j in events if kind == "job"]
+            self.assertEqual([j["status"] for j in job_events],
+                             ["queued", "queued", "cancelled", "cancelled"])
+
     def test_invalid_settings(self):
         with tempfile.TemporaryDirectory() as directory:
             for options in ({"count": 0}, {"percent": 40}, {"seed": -1}, {"samples": 0}, {"device": "bogus"}):

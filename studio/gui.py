@@ -152,6 +152,8 @@ class Studio(tk.Tk):
                             self.tree.insert("", "end", iid=key, values=cells)
                         if value["status"] == "completed" and not self.tree.selection():
                             self.tree.selection_set(key)
+                        if key in self.tree.selection() and value["status"] == "completed":
+                            self.preview()
                         self.progress.configure(value=sum(j["status"] in ("completed","failed","cancelled") for j in self.jobs.values()))
                         self.status.configure(text=f"작업 {key}: {value['status']}")
                     elif kind == "error":

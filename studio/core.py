@@ -146,6 +146,8 @@ class Batch:
             batch, jobs = plan_jobs(self.settings)
             self.emit("batch", str(batch))
             for job in jobs:
+                self.emit("job", dict(job))
+            for job in jobs:
                 if self.cancel_event.is_set():
                     job["status"] = "cancelled"
                 else:
