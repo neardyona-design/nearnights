@@ -1,0 +1,84 @@
+name: Publish approved v0.1.0 release
+on:
+  push:
+    branches: [feature/stock-image-studio]
+    paths:
+      - '.github/workflows/publish-v0.1.0.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: nearnights-release-v0.1.0
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      CANDIDATE: b18d0724da92cf5fdfd3e7ef15fac28a3b15b097
+      RELEASE_ID: '461671298'
+      TAG: v0.1.0
+      EXE_SHA256: 9cbaada68942a89acfe220e95bb5cd07909d8dad65d1cbf8f3afb68f00675a5c
+    steps:
+      - name: Verify approved candidate and release identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = sebia1993/nearnights
+          gh api "repos/$GH_REPO/actions/runs/46160890364" > ci.json
+          jq -e --arg sha "$CANDIDATE" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' ci.json
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" > release.json
+          jq -e --arg tag "$TAG" --arg sha "$CANDIDATE" --arg digest "sha256:$EXE_SHA256" '
+            .tag_name == $tag and .target_commitish == $sha and
+            ([.assets[] | select(.name == "NearNightsStudio.exe" and .size == 11610451 and .digest == $digest)] | length == 1) and
+            ([.assets[] | select(.name == "SHA256SUMS.txt" or .name == "CANDIDATE_SHA.txt")] | length == 2)' release.json
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" > refs.json
+          jq -e --arg tag "refs/tags/$TAG" --arg sha "$CANDIDATE" 'all(.[] | select(.ref == $tag); .object.type == "commit" and .object.sha == $sha)' refs.json
+      - name: Publish only the existing approved draft
+        shell: bash
+        run: |
+          set -euo pipefail
+          if jq -e '.draft == true' release.json >/dev/null; then
+            cat > notes.md <<'EOF'
+          ## NearNights Stock Image Studio v0.1.0
+          Initial Windows x64 release. Redistribution authorization confirmed by repository owner in the development conversation.
+
+          ### Features
+          - Standalone GUI, Blender executable detection and selection, CPU/GPU device selection.
+          - AI-chip color presets, camera variation, batch queue, cancellation, PNG output, logs and manifest.
+          - Single Windows EXE. Blender must be installed separately (4.2+; verified with 5.0.1).
+
+          ### Verification
+          - Windows/macOS/Linux Python tests passed.
+          - Linux Blender CPU render and packaged Windows EXE startup and CPU rendering passed.
+          - Physical GPU compatibility, user PC, 100% image output and visual acceptance remain user/extended validation items.
+          - Additional design parameters, high-resolution thumbnails and failed-job retry are deferred from this initial milestone.
+
+          ### Files
+          - NearNightsStudio.exe (Windows x64)
+          - SHA256SUMS.txt
+          - CANDIDATE_SHA.txt
+
+          Validated candidate: b18d0724da92cf5fdfd3e7ef15fac28a3b15b097
+          CI: https://github.com/sebia1993/nearnights/actions/runs/46160890364
+          EOF
+            gh api --method PATCH "repos/$GH_REPO/releases/$RELEASE_ID" -F draft=false -f tag_name="$TAG" -f target_commitish="$CANDIDATE" -f body="$(cat notes.md)" > published.json
+          else
+            cp release.json published.json
+          fi
+          jq -e --arg tag "$TAG" '.draft == false and .tag_name == $tag and .published_at != null' published.json
+      - name: Verify public tag and actual EXE download
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/git/ref/tags/$TAG" > tag.json
+          jq -e --arg sha "$CANDIDATE" '.object.type == "commit" and .object.sha == $sha' tag.json
+          gh api "repos/$GH_REPO/releases/$RELEASE_ID" > release-final.json
+          jq -e --arg tag "$TAG" '.draft == false and .tag_name == $tag and .published_at != null' release-final.json
+          url=$(jq -er '.assets[] | select(.name == "NearNightsStudio.exe") | .browser_download_url' release-final.json)
+          curl --fail --location --retry 3 --output NearNightsStudio.exe "$url"
+          test "$(stat -c%s NearNightsStudio.exe)" = 11610451
+          printf '%s  %s\n' "$EXE_SHA256" NearNightsStudio.exe | sha256sum --check -
+          jq '{tag_name,draft,published_at,html_url,assets:[.assets[]|{name,size,digest,browser_download_url}]}' release-final.json

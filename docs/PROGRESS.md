@@ -51,3 +51,7 @@ Physical GPU compatibility, user Windows/macOS environment, stock image visual q
 - Draft release ID 461671298 confirmed, not publicly published. Next: obtain redistribution authorization; publish the draft and verify the final public direct URL before sending both recipient-specific completion messages. No new source feature scope claimed completed. Keep main and upstream unchanged.
 
 - Draft readback: [v0.1.0 draft](https://github.com/sebia1993/nearnights/releases/tag/untagged-e50e81036de17fc47b01). EXE name NearNightsStudio.exe, size 11610451 bytes, SHA-256 9cbaada68942a89acfe220e95bb5cd07909d8dad65d1cbf8f3afb68f00675a5c. CANDIDATE_SHA.txt and SHA256SUMS.txt attached. Draft only; do not send unpublished links as completed release. The original source repository still has no license; user/author authorization remains the publication gate.
+
+## Publication authorization
+- 2026-11-29 KST: repository owner confirmed original author's redistribution permission in the development conversation. Initial v0.1.0 milestone publication approved; full B-plan is still 90% implemented. No new source or original script modification.
+- Publish existing draft ID 461671298 only, with exact candidate SHA and confirmed Windows EXE checksum. Verify public download before sending completion emails. No personal recipient information recorded here.
