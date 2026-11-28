@@ -7,11 +7,12 @@ import queue
 import shutil
 import subprocess
 import sys
+import struct
 import threading
 import time
 import uuid
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 SCRIPT = ROOT / "blender" / "ai-chip" / "blender_blue_neon_ai_chip_v3.py"
 RUNNER = ROOT / "studio" / "blender_runner.py"
 PALETTES = ("cyan", "violet", "amber")
@@ -96,6 +97,34 @@ def command(settings, job):
             "--", job["config"]]
 
 
+def png_dimensions(path):
+    """Check PNG header, IHDR dimensions and final IEND chunk."""
+    with Path(path).open("rb") as stream:
+        header = stream.read(24)
+        if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or header[8:16] != b"\x00\x00\x00\rIHDR":
+            raise ValueError("Invalid PNG header")
+        stream.seek(-12, os.SEEK_END)
+        if stream.read(12) != b"\x00\x00\x00\x00IEND\xaeB\x60\x82":
+            raise ValueError("Incomplete PNG")
+    return struct.unpack(">II", header[16:24])
+
+
+def launch_blender(args, log):
+    kwargs = dict(stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+        if getattr(sys, "frozen", False):
+            # Prevent PyInstaller DLL search path from leaking into Blender.
+            import ctypes
+            kernel = ctypes.windll.kernel32
+            kernel.SetDllDirectoryW(None)
+            try:
+                return subprocess.Popen(args, **kwargs)
+            finally:
+                kernel.SetDllDirectoryW(str(sys._MEIPASS))
+    return subprocess.Popen(args, **kwargs)
+
+
 class Batch:
     def __init__(self, settings):
         self.settings = settings
@@ -118,8 +147,7 @@ class Batch:
 
     def _render(self, job):
         with open(job["log"], "wb") as log:
-            with subprocess.Popen(command(self.settings, job), stdout=log,
-                                  stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL) as process:
+            with launch_blender(command(self.settings, job), log) as process:
                 while process.poll() is None:
                     if self.cancel_event.wait(.25):
                         process.terminate()
@@ -132,11 +160,14 @@ class Batch:
                 if process.returncode != 0:
                     return "failed"
         image = Path(job["image"])
-        if not image.is_file() or image.stat().st_size < 8:
-            return "failed"
-        with image.open("rb") as stream:
-            if stream.read(8) != b"\x89PNG\r\n\x1a\n":
+        try:
+            expected = (6000 * job["percent"] // 100, 4000 * job["percent"] // 100)
+            if png_dimensions(image) != expected:
+                job["error"] = "PNG resolution mismatch"
                 return "failed"
+        except (OSError, ValueError) as exc:
+            job["error"] = str(exc)
+            return "failed"
         return "completed"
 
     def _run(self):

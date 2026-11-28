@@ -30,3 +30,6 @@ Python 3.10+ (Tkinter 포함) 및 Blender 4.2 이상(우선 검증 대상 5.x)�
 6. 원본 라이선스/재배포 허용 범위 확인 후 공개 릴리즈.
 
 현 상태: 소스 MVP, 실제 Blender/Windows 실행 및 렌더링 검증 전. 실행 파일이나 정식 릴리즈로 간주하지 않는다.
+
+## 후보 빌드 검증
+Windows x64 단일 EXE는 PyInstaller로 생성하며 Blender 설치본은 번들하지 않는다. CI는 Python 검사, Blender 5.0.1 Linux CPU 실제 렌더, Windows EXE GUI 기동 및 실제 EXE를 통한 CPU 렌더, PNG 크기 확인, 후보 SHA 및 SHA-256을 기록한다. CI 아티팩트는 검증 후보일 뿐 정식 Release Asset이 아니다. 실제 사용자 PC 및 물리 GPU 검증, 라이선스/재배포 허용 범위는 별도 상태로 관리한다.

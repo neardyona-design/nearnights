@@ -4,7 +4,9 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
-from studio.core import Settings, plan_jobs, command, Batch
+from studio.core import Settings, plan_jobs, command, Batch, png_dimensions
+import struct
+import zlib
 
 
 class StudioTests(unittest.TestCase):
@@ -36,6 +38,20 @@ class StudioTests(unittest.TestCase):
             job_events = [j for kind, j in events if kind == "job"]
             self.assertEqual([j["status"] for j in job_events],
                              ["queued", "queued", "cancelled", "cancelled"])
+
+    def test_png_validation(self):
+        def chunk(name, data):
+            return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "out.png"
+            content = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            content += chunk(b"IDAT", zlib.compress(b"\x00\x00\x00\x00"))
+            content += chunk(b"IEND", b"")
+            path.write_bytes(content)
+            self.assertEqual(png_dimensions(path), (1, 1))
+            path.write_bytes(content[:-12])
+            with self.assertRaises(ValueError):
+                png_dimensions(path)
 
     def test_invalid_settings(self):
         with tempfile.TemporaryDirectory() as directory:

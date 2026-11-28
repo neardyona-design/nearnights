@@ -26,6 +26,8 @@ class Studio(tk.Tk):
         self.folder = ""
         self.jobs = {}
         self.photo = None
+        self.log_offset = 0
+        self.log_job = None
         self.closing = False
         self.vars = {
             "blender": tk.StringVar(value=find_blender()),
@@ -47,6 +49,7 @@ class Studio(tk.Tk):
         frame.pack(fill="both", expand=True)
         frame.columnconfigure(1, weight=1)
         frame.rowconfigure(5, weight=1)
+        frame.rowconfigure(8, weight=0)
         ttk.Label(frame, text="NearNights  /  Stock Image Studio",
                   font=("TkDefaultFont", 18, "bold")).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 12))
         for row, key, label in ((1, "blender", "Blender 실행 파일"), (2, "output", "출력 폴더")):
@@ -95,6 +98,8 @@ class Studio(tk.Tk):
         self.progress.grid(row=6, column=0, columnspan=3, sticky="ew", pady=(12,4))
         self.status = ttk.Label(frame, text="대기 중 · Blender 4.2+ 필요")
         self.status.grid(row=7, column=0, columnspan=3, sticky="w")
+        self.log_view = tk.Text(frame, height=5, wrap="word", state="disabled")
+        self.log_view.grid(row=8, column=0, columnspan=3, sticky="ew", pady=(8,0))
 
     def browse(self, key):
         if key == "blender":
@@ -118,6 +123,8 @@ class Studio(tk.Tk):
             return
         self.tree.delete(*self.tree.get_children())
         self.jobs.clear()
+        self.log_job = None
+        self.log_offset = 0
         self.folder = ""
         self.photo = None
         self.preview_label.configure(image="", text="렌더링 후 이미지를 선택하세요.")
@@ -145,6 +152,12 @@ class Studio(tk.Tk):
                     elif kind == "job":
                         key = str(value["index"])
                         self.jobs[key] = value
+                        if value["status"] == "running":
+                            self.log_job = value["log"]
+                            self.log_offset = 0
+                            self.log_view.configure(state="normal")
+                            self.log_view.delete("1.0", "end")
+                            self.log_view.configure(state="disabled")
                         cells = (key, value["status"], value["seed"], Path(value["image"]).name)
                         if self.tree.exists(key):
                             self.tree.item(key, values=cells)
@@ -160,6 +173,7 @@ class Studio(tk.Tk):
                         if not self.closing:
                             messagebox.showerror("렌더링 오류", value)
                     elif kind == "done":
+                        self.read_log()
                         jobs = value["jobs"]
                         self.status.configure(text=f"종료 · 성공 {sum(j['status']=='completed' for j in jobs)} / 실패 {sum(j['status']=='failed' for j in jobs)} / 취소 {sum(j['status']=='cancelled' for j in jobs)}")
                         self.batch = None
@@ -171,7 +185,27 @@ class Studio(tk.Tk):
                         break
             except queue.Empty:
                 pass
+        self.read_log()
         self.after(150, self.poll)
+
+    def read_log(self):
+        if not self.log_job:
+            return
+        try:
+            with open(self.log_job, "rb") as stream:
+                stream.seek(self.log_offset)
+                data = stream.read(32768)
+                self.log_offset = stream.tell()
+            if data:
+                self.log_view.configure(state="normal")
+                self.log_view.insert("end", data.decode("utf-8", errors="replace"))
+                lines = int(self.log_view.index("end-1c").split(".")[0])
+                if lines > 600:
+                    self.log_view.delete("1.0", f"{lines-500}.0")
+                self.log_view.see("end")
+                self.log_view.configure(state="disabled")
+        except OSError:
+            pass
 
     def selected_job(self):
         selected = self.tree.selection()
